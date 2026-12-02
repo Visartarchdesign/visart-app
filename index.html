@@ -4086,6 +4086,25 @@ async function exportObyektExcel(id){
 }
 
 
+// PDF uchun Unicode shrift (Roboto): standart Helvetica kirill harflarini ko'rsata olmaydi ("Фортекс" -> belgilar aralashmasi).
+let _pdfShriftKesh=null;
+async function pdfShrift(doc){
+  try{
+    if(!_pdfShriftKesh){
+      const b64=async url=>{
+        const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+        const u=new Uint8Array(await r.arrayBuffer());let s='';
+        for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+        return btoa(s);
+      };
+      const[n,b]=await Promise.all([b64('fonts/Roboto-Regular.ttf'),b64('fonts/Roboto-Bold.ttf')]);
+      _pdfShriftKesh={n,b};
+    }
+    doc.addFileToVFS('Roboto-Regular.ttf',_pdfShriftKesh.n);doc.addFont('Roboto-Regular.ttf','Roboto','normal');
+    doc.addFileToVFS('Roboto-Bold.ttf',_pdfShriftKesh.b);doc.addFont('Roboto-Bold.ttf','Roboto','bold');
+    return 'Roboto';
+  }catch(e){console.warn('PDF shrifti yuklanmadi, standart shrift ishlatiladi',e);return 'helvetica';}
+}
 async function exportObyektPDF(id,opts={}){
   const ob=DB.obyektlar.find(o=>o.id===id);
   if(!ob){notify('Obyekt topilmadi');return{success:false,imagePaths:[]};}
@@ -4093,6 +4112,7 @@ async function exportObyektPDF(id,opts={}){
   try{
     const{jsPDF}=window.jspdf;
     const doc=new jsPDF({unit:'mm',format:'a4'});
+    const PF=await pdfShrift(doc); // Unicode shrift: kirill va o'zbek harflari to'g'ri chiqishi uchun
     const pageW=210,pageH=297,marginX=12,maxY=284;
     let y=14;
     const imagePaths=[];
@@ -4110,7 +4130,7 @@ async function exportObyektPDF(id,opts={}){
 
     let pageNum=1;
     function drawFooter(){
-      doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(150);
+      doc.setFont(PF,'normal');doc.setFontSize(7.5);doc.setTextColor(150);
       doc.text(T(`VISART ARCHDESIGN  ·  ${ob.nom}`),marginX,pageH-8);
       doc.text(T(`${pageNum}-bet`),pageW-marginX,pageH-8,{align:'right'});
       doc.setTextColor(0);
@@ -4119,9 +4139,9 @@ async function exportObyektPDF(id,opts={}){
 
     // ── SARLAVHA ──
     doc.setFillColor(26,26,26);doc.rect(0,0,pageW,22,'F');
-    doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);
+    doc.setTextColor(255);doc.setFont(PF,'bold');doc.setFontSize(15);
     doc.text('VISART ARCHDESIGN',marginX,10);
-    doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(200,180,140);
+    doc.setFont(PF,'normal');doc.setFontSize(8.5);doc.setTextColor(200,180,140);
     doc.text(T("Obyekt bo'yicha moliyaviy hisobot"),marginX,16);
     doc.setTextColor(200,180,140);doc.setFontSize(8);
     doc.text(T(`Sana: ${today()}`),pageW-marginX,10,{align:'right'});
@@ -4129,7 +4149,7 @@ async function exportObyektPDF(id,opts={}){
     y=30;
 
     // ── OBYEKT SARLAVHASI + META (jadval ko'rinishida, kompakt) ──
-    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);
+    doc.setFont(PF,'bold');doc.setFontSize(13);doc.setTextColor(20);
     doc.text(T(ob.nom),marginX,y);y+=6;
     doc.setTextColor(0);
 
@@ -4143,12 +4163,12 @@ async function exportObyektPDF(id,opts={}){
     doc.setFontSize(7.5);
     metaCols.forEach((m,i)=>{
       const cx=marginX+i*metaColW;
-      doc.setFont('helvetica','normal');doc.setTextColor(130);doc.text(T(m[0]),cx,y);
-      doc.setFont('helvetica','bold');doc.setTextColor(20);doc.text(T(m[1]),cx,y+4.2);
+      doc.setFont(PF,'normal');doc.setTextColor(130);doc.text(T(m[0]),cx,y);
+      doc.setFont(PF,'bold');doc.setTextColor(20);doc.text(T(m[1]),cx,y+4.2);
     });
     doc.setTextColor(0);
     y+=11;
-    doc.setFont('helvetica','normal');doc.setFontSize(8.5);
+    doc.setFont(PF,'normal');doc.setFontSize(8.5);
     doc.text(T(`Mijoz: ${ob.mijozIsm}${ob.mijozTel?'  ·  '+ob.mijozTel:''}`),marginX,y);
     y+=7;
 
@@ -4159,9 +4179,9 @@ async function exportObyektPDF(id,opts={}){
     const drawStatBox=(x,label,value,color)=>{
       doc.setFillColor(250,249,247);doc.setDrawColor(228,222,208);doc.setLineWidth(0.3);
       doc.roundedRect(x,y,boxW,boxH,1.5,1.5,'FD');
-      doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(130);
+      doc.setFont(PF,'normal');doc.setFontSize(7.5);doc.setTextColor(130);
       doc.text(T(label),x+4,y+7);
-      doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...color);
+      doc.setFont(PF,'bold');doc.setFontSize(11);doc.setTextColor(...color);
       doc.text(T(fmt(value)),x+4,y+15);
       doc.setTextColor(0);
     };
@@ -4173,14 +4193,14 @@ async function exportObyektPDF(id,opts={}){
     // ── Generic jadval chizuvchi funksiya ──
     function drawTable(title,headers,colWidths,rows,opts={}){
       ensureSpace(14);
-      doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(20);
+      doc.setFont(PF,'bold');doc.setFontSize(10.5);doc.setTextColor(20);
       doc.text(T(title),marginX,y);
-      doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(140);
+      doc.setFont(PF,'normal');doc.setFontSize(8);doc.setTextColor(140);
       doc.text(T(`${rows.length} ta yozuv`),pageW-marginX,y,{align:'right'});
       doc.setTextColor(0);
       y+=5;
       if(!rows.length){
-        doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(150);
+        doc.setFont(PF,'normal');doc.setFontSize(8.5);doc.setTextColor(150);
         doc.text(T(opts.emptyText||"Ma'lumot yo'q"),marginX,y);doc.setTextColor(0);
         y+=8;return;
       }
@@ -4188,7 +4208,7 @@ async function exportObyektPDF(id,opts={}){
       const rowH=6;
       const drawHeader=()=>{
         doc.setFillColor(26,26,26);doc.rect(marginX,y,tableW,rowH,'F');
-        doc.setFont('helvetica','bold');doc.setFontSize(7.2);doc.setTextColor(255);
+        doc.setFont(PF,'bold');doc.setFontSize(7.2);doc.setTextColor(255);
         let cx=marginX+2;
         headers.forEach((h,i)=>{doc.text(T(h),cx,y+4.1);cx+=colWidths[i];});
         doc.setTextColor(0);
@@ -4200,7 +4220,7 @@ async function exportObyektPDF(id,opts={}){
         ensureSpace(rowH+2);
         if(y===16)drawHeader(); // agar yangi bet boshlangan bo'lsa header qayta chizilsin
         if(idx%2===1){doc.setFillColor(247,245,240);doc.rect(marginX,y,tableW,rowH,'F');}
-        doc.setFont('helvetica','normal');doc.setFontSize(7.3);doc.setTextColor(30);
+        doc.setFont(PF,'normal');doc.setFontSize(7.3);doc.setTextColor(30);
         let cx=marginX+2;
         r.forEach((cell,i)=>{
           const align=opts.rightAlign&&opts.rightAlign.includes(i)?'right':'left';
@@ -4231,8 +4251,8 @@ async function exportObyektPDF(id,opts={}){
       x.sana||'-',
       T(x.subkat||x.kat),
       T(x.mahsulot),
-      `${x.miqdor} ${T(x.birlik)}`,
-      fmt(x.narx),
+      (x.miqdor!=null&&x.miqdor!==''?`${x.miqdor} ${T(x.birlik||'')}`.trim():'-'),
+      (x.narx?fmt(x.narx):'-'),
       fmt(x.jami)
     ]);
     drawTable(
@@ -4313,16 +4333,16 @@ async function exportObyektPDF(id,opts={}){
       const xizOlinganRep2=DB.xizmatTolovlar.filter(z=>z.obyektId===id).reduce((s,z)=>s+z.summa,0);
       const xizUmumiyRep=xizmatHaqqiUmumiy(ob,jX);
       ensureSpace(24);
-      doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(20);
+      doc.setFont(PF,'bold');doc.setFontSize(10.5);doc.setTextColor(20);
       doc.text(T('MUALLIFLIK NAZORATI XIZMAT HAQQI'),marginX,y);
       doc.setTextColor(0);y+=6;
       const mBoxW=(pageW-marginX*2-6)/3;
       const drawMiniBox=(x,label,value,color)=>{
         doc.setFillColor(250,249,247);doc.setDrawColor(228,222,208);doc.setLineWidth(0.3);
         doc.roundedRect(x,y,mBoxW,16,1.5,1.5,'FD');
-        doc.setFont('helvetica','normal');doc.setFontSize(7.2);doc.setTextColor(130);
+        doc.setFont(PF,'normal');doc.setFontSize(7.2);doc.setTextColor(130);
         doc.text(T(label),x+4,y+6);
-        doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...color);
+        doc.setFont(PF,'bold');doc.setFontSize(10);doc.setTextColor(...color);
         doc.text(T(fmt(value)),x+4,y+12.5);
         doc.setTextColor(0);
       };
@@ -4336,7 +4356,7 @@ async function exportObyektPDF(id,opts={}){
     ensureSpace(16);
     doc.setDrawColor(20);doc.setLineWidth(0.4);
     doc.line(marginX,y,pageW-marginX,y);y+=6;
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(20);
+    doc.setFont(PF,'bold');doc.setFontSize(11);doc.setTextColor(20);
     doc.text(T('JAMI SARFLANGAN XARAJAT:'),marginX,y);
     doc.setTextColor(190,50,50);
     doc.text(T(fmt(jX)),pageW-marginX,y,{align:'right'});
