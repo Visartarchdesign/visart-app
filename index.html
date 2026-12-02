@@ -1326,6 +1326,18 @@ textarea.inp{resize:vertical;min-height:80px}
 </div>
 
 <!-- MODAL: XABAR -->
+<div class="mo" id="modalGuruh" role="dialog" aria-modal="true">
+  <div class="ms">
+    <div class="ms-hd"><div class="handle"></div><div class="ms-t" id="guruhModalT">Telegram guruhni ulash</div></div>
+    <div class="ms-body">
+      <div style="font-size:13px;color:var(--t2);line-height:1.6;margin-bottom:12px">1) Botni (@visart_design_bot) kerakli guruhga qo'shing.<br>2) Guruhda quyidagi buyruqni yuboring. Kod 20 daqiqa amal qiladi.</div>
+      <div class="fg"><textarea class="inp" id="guruhBuyruq" rows="3" readonly style="font-family:monospace;font-size:12px;line-height:1.6"></textarea></div>
+      <button class="wa-btn wa-p" onclick="copyGuruhBuyruq()"><i class="ico"><svg><use href="#ic-clipboard"/></svg></i> Nusxalash</button>
+      <button style="width:100%;padding:11px;background:var(--b2);border:1.5px solid var(--b);border-radius:var(--r2);font-family:inherit;font-size:13px;color:var(--t3);cursor:pointer" onclick="document.getElementById('modalGuruh').classList.remove('on');loadGuruhHolat(_guruhObId)">Yopish</button>
+    </div>
+  </div>
+</div>
+
 <div class="mo" id="modalXabar" role="dialog" aria-modal="true">
   <div class="ms">
     <div class="ms-hd"><div class="handle"></div><div class="ms-t">Mijozga Xabar Yuborish</div></div>
@@ -3728,11 +3740,61 @@ async function renderObyektlar(){
         <div class="creds"><div class="cred-b"><div class="cred-l">Login</div><div class="cred-v">${esc(ob.mijozLogin||'—')}</div></div><div class="cred-b"><div class="cred-l">Parol</div><div class="cred-v">••••••••</div></div></div>
         <button class="btn-send" onclick="openXabarModal('${ob.id}')"><i class="ico"><svg><use href="#ic-key"/></svg></i> Yangi parol yaratib yuborish</button>
       </div>
+      ${currentUser&&currentUser.rol==="prorab"?`<div class="ob-mij" id="guruh-${esc(ob.id)}" data-guruh="${esc(ob.id)}">
+        <div class="om-t">Telegram guruhlar</div>
+        <div style="font-size:12px;color:var(--t3)">Yuklanmoqda…</div>
+      </div>`:''}
     </div>`;
   }).join('');
   if(!html)html='<div class="empty"><div class="empty-ic"><i class="ico"><svg><use href="#ic-home"/></svg></i></div><div class="empty-t">"+ Yangi" tugmasi bilan obyekt qo\'shing</div></div>';
   document.getElementById('obyektlarList').innerHTML=html;
   renderBackupStatus();
+  document.querySelectorAll('[data-guruh]').forEach(el=>loadGuruhHolat(el.getAttribute('data-guruh')));
+}
+
+// ─── TELEGRAM GURUHLARNI ILOVADAN BOSHQARISH (faqat prorab; mijoz guruhlariga xabar yuborilmaydi) ───
+const GURUH_API='https://visartdesign.uz/api/guruh-boshqaruv';
+let _guruhObId=null,_guruhRol='m';
+async function guruhApi(body){
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session)throw new Error('Sessiya yo\'q');
+  const r=await fetch(GURUH_API,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok)throw new Error((d&&d.error)||('HTTP '+r.status));
+  return d;
+}
+async function loadGuruhHolat(obId){
+  const el=document.getElementById('guruh-'+obId);if(!el)return;
+  const row=(rol,nom,ic,lbl)=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--b)">
+    <div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--t3)">${ic} ${lbl}</div><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nom?esc(nom):'<span style="font-weight:400;color:var(--t3)">ulanmagan</span>'}</div></div>
+    <button class="btn-e" onclick="guruhUlash('${esc(obId)}','${rol}')"><span>${nom?'Qayta ulash':'Ulash'}</span></button>
+    ${nom?`<button class="btn-d" aria-label="Uzish" onclick="guruhUzish('${esc(obId)}','${rol}')"><i class="ico"><svg><use href="#ic-trash"/></svg></i></button>`:''}
+  </div>`;
+  try{
+    const d=await guruhApi({amal:'holat',obyekt_id:obId});
+    el.innerHTML='<div class="om-t">Telegram guruhlar</div>'+row('m',d.mijoz&&d.mijoz.nom,'👥','Mijoz guruhi')+row('u',d.usta&&d.usta.nom,'👷','Ustalar guruhi');
+  }catch(e){
+    el.innerHTML='<div class="om-t">Telegram guruhlar</div><div style="font-size:12px;color:var(--t3)">Holatni olib bo\'lmadi. <a href="#" onclick="loadGuruhHolat(\''+esc(obId)+'\');return false">Qayta urinish</a></div>';
+  }
+}
+async function guruhUlash(obId,rol){
+  try{
+    const d=await guruhApi({amal:'kod',obyekt_id:obId,rol});
+    _guruhObId=obId;_guruhRol=rol;
+    document.getElementById('guruhModalT').textContent=rol==='m'?'Mijoz guruhini ulash':'Ustalar guruhini ulash';
+    document.getElementById('guruhBuyruq').value=d.buyruq;
+    document.getElementById('modalGuruh').classList.add('on');
+  }catch(e){notify('Kod olib bo\'lmadi: '+e.message);}
+}
+function copyGuruhBuyruq(){
+  const t=document.getElementById('guruhBuyruq').value;
+  const fb=()=>{const ta=document.getElementById('guruhBuyruq');ta.select();try{document.execCommand('copy');notify('Nusxalandi!');}catch(e){}};
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>notify('Nusxalandi!')).catch(fb);else fb();
+}
+async function guruhUzish(obId,rol){
+  if(!await askConfirm((rol==='m'?'Mijoz':'Ustalar')+' guruhini obyektdan uzish? Guruhga xabar yuborilmaydi, faqat bog\'lanish olib tashlanadi.',{okText:'Uzish',danger:true}))return;
+  try{await guruhApi({amal:'uz',obyekt_id:obId,rol});notify('Uzildi');loadGuruhHolat(obId);}
+  catch(e){notify('Uzib bo\'lmadi: '+e.message);}
 }
 // ─── OBYEKT PDF HISOBOTI (chek rasmlari bilan) ───
 // Bitta chek/mahsulot rasmini Storage'dan yuklab, PDF ichiga joylash uchun dataURL'ga aylantiradi.
