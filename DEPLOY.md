@@ -45,3 +45,7 @@ Yangi `verify_reset` action qo'shildi; `reset_password` endi telefon tekshiruvin
 3. Realtime payload'dan nuqtaviy state yangilash (to'liq refetch o'rniga)
 4. Sentry + haftalik `pg_dump` backup (GitHub Actions)
 5. Accessibility: klaviatura navigatsiyasi, aria, `user-scalable=no` olib tashlash
+
+## PDF hisobot shriftlari
+`fonts/Roboto-Regular.ttf` va `fonts/Roboto-Bold.ttf` ham `index.html` bilan birga hostingga yuklanishi shart
+(PDF hisobotda kirill va o'zbek harflari to'g'ri chiqishi uchun). Fayllar topilmasa, PDF eski shriftga qaytadi.
