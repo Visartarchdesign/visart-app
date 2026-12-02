@@ -224,6 +224,34 @@ button:focus-visible,.inp:focus-visible{outline:2px solid var(--gold);outline-of
 .hero-row b{display:block;font-size:15px;font-weight:700;color:var(--t1);font-variant-numeric:tabular-nums}
 .hero-row em{display:block;font-style:normal;font-size:11.5px;color:var(--t3);margin-top:1px}
 
+/* ── OBYEKTLAR (prorab) ── */
+.obf{position:sticky;top:0;z-index:5;background:var(--bg);padding:2px 0 10px}
+.obf-q{margin-bottom:8px}
+.obf-cs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.obf-c{flex:none;padding:7px 12px;border:1px solid var(--b);border-radius:99px;background:var(--bg2);color:var(--t2);font:600 12.5px inherit;font-family:inherit;cursor:pointer}
+.obf-c b{margin-left:4px;color:var(--t3);font-weight:600}
+.obf-c.on{background:var(--ink-solid);color:var(--bg);border-color:var(--ink-solid)}.obf-c.on b{color:inherit;opacity:.7}
+.obc{background:var(--bg2);border:1px solid var(--b);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
+.obc-muz{border-color:var(--err2)}
+.obc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.obc-n{font-size:16px;font-weight:700;color:var(--t1);line-height:1.25}
+.obc-m{font-size:12px;color:var(--t3);margin-top:2px}
+.obc-bal{display:flex;justify-content:space-between;align-items:flex-end;margin:14px 0 8px}
+.obc-bl{font-size:12.5px;font-weight:600;color:var(--t3)}
+.obc-bv{font-family:'Playfair Display',serif;font-size:26px;font-weight:700;line-height:1.15;color:var(--t1);font-variant-numeric:lining-nums tabular-nums}
+.obc-debt .obc-bl,.obc-debt .obc-bv{color:var(--err)}.obc-ok .obc-bv{color:var(--ok-text)}
+.obc-pc{text-align:right;font-size:15px;font-weight:700;color:var(--t1)}.obc-pc span{display:block;font-size:11px;font-weight:500;color:var(--t3)}
+.obc-bar{height:5px;border-radius:99px;background:var(--b2);overflow:hidden}
+.obc-bar i{display:block;height:100%;border-radius:99px;background:var(--gold)}.obc-debt .obc-bar i{background:var(--err)}
+.obc-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.obc-row span{display:block;font-size:12px;color:var(--t3)}.obc-row b{font-size:14px;font-variant-numeric:tabular-nums}
+.obc-acts{display:flex;gap:8px}.obc-acts .btn-e{flex:1;justify-content:center}
+.obc-more{margin-top:12px;border-top:1px solid var(--b);padding-top:10px}
+.obc-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--t3);list-style:none;padding:4px 0}
+.obc-more summary::-webkit-details-marker{display:none}
+.obc-more[open] summary{margin-bottom:8px}
+.obc-acts2{margin-top:10px}
+
 /* ── PROGRESS ── */
 .pg-wrap{background:var(--b2);border-radius:99px;height:6px;overflow:hidden;margin:10px 0 6px}
 .pg-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold-d),var(--gold-l));transition:width .5s ease}
@@ -3719,40 +3747,33 @@ async function checkUnreadChat(){
 }
 
 // ─── OBYEKTLAR ───
-async function renderObyektlar(){
-  let html=getObs().map(ob=>{
-    const _ustaIds1=DB.ustalar.filter(u=>u.obyektId===ob.id).map(u=>u.id);
-    const _kontIds1=DB.kontragentlar.filter(k=>k.obyektId===ob.id).map(k=>k.id);
-    const jX=DB.xarajatlar.filter(x=>x.obyektId===ob.id).reduce((s,x)=>s+x.jami,0)+DB.zakazlar.filter(z=>z.obyektId===ob.id).reduce((s,z)=>s+(Number(z.avans)||0),0)+DB.ustaTolovlari.filter(t=>_ustaIds1.includes(t.ustaId)).reduce((s,t)=>s+t.summa,0)+DB.kontragentTolovlari.filter(t=>_kontIds1.includes(t.kontragentId)).reduce((s,t)=>s+t.summa,0);
-    const jT=DB.tolovlar.filter(t=>t.obyektId===ob.id).reduce((s,t)=>s+t.summa,0);
-    const _xizOlingan1=DB.xizmatTolovlar.filter(z=>z.obyektId===ob.id).reduce((s,z)=>s+z.summa,0);
-    const q=jT-jX-_xizOlingan1;
-    const qc=q<0?'sv-debt':q>0?'sv-credit':'sv-p';
-    return `
-    <div class="ob-card">
-      <div class="ob-top">
-        <div class="ob-n">${esc(ob.nom)}</div>
-        <div class="ob-meta-row">
-          <span class="ob-meta-item">${ob.id}</span>
-          <span class="ob-meta-item">${ob.sana}</span>
-          ${ob.maydon?`<span class="ob-meta-item">${esc(ob.maydon)} m²</span>`:''}
-        </div>
-        <div class="ob-badge-row">
-          <span class="sb ${ob.holat==='Faol'?'sb-g':ob.holat==='Muzlatilgan'?'sb-r':'sb-y'}">${ob.holat}</span>
-          <span class="sb" style="background:var(--b2);color:var(--t2)">${ob.obyektTuri==='ich'?'Interyer':ob.obyektTuri==='tash'?'Eksteryer':'Interyer + Eksteryer'}</span>
-        </div>
-        <div class="ob-acts">
-          <button class="btn-e" onclick="exportObyektPDF('${ob.id}')"><i class="ico"><svg><use href="#ic-file-text"/></svg></i> <span>Hisobot</span></button>
-          <button class="btn-e" onclick="exportObyektExcel('${ob.id}')"><i class="ico"><svg><use href="#ic-download"/></svg></i> <span>Excel</span></button>
-          <button class="btn-e" onclick="openEditObyekt('${ob.id}')"><i class="ico"><svg><use href="#ic-edit"/></svg></i> <span>Tahrir</span></button>
-          <button class="btn-d" aria-label="Obyektni o'chirish" onclick="deleteObyekt('${ob.id}')"><i class="ico"><svg><use href="#ic-trash"/></svg></i></button>
-        </div>
+function obKartochka(ob,jX,jT,q){
+  const pct=jX>0?Math.min(100,Math.round(jT/jX*100)):(jT>0?100:0);
+  const st=q<0?'debt':q>0?'ok':'eq';
+  const lbl=q<0?'Qarz':q>0?'Qoldiq':'Hisob teng';
+  const muz=ob.holat==='Muzlatilgan';
+  const tur=ob.obyektTuri==='ich'?'Interyer':ob.obyektTuri==='tash'?'Eksteryer':'Interyer + Eksteryer';
+  return `
+  <div class="obc obc-${st}${muz?' obc-muz':''}">
+    <div class="obc-h">
+      <div class="obc-t">
+        <div class="obc-n">${esc(ob.nom)}</div>
+        <div class="obc-m">${tur}${ob.maydon?' · '+esc(ob.maydon)+' m²':''} · ${esc(ob.sana)}</div>
       </div>
-      <div class="ob-stats">
-        <div class="ob-stat"><div class="os-l">Xarajat</div><div class="os-v sv-r">${(jX/1000000).toFixed(2)}M</div></div>
-        <div class="ob-stat"><div class="os-l">To'lov</div><div class="os-v sv-g">${(jT/1000000).toFixed(2)}M</div></div>
-        <div class="ob-stat"><div class="os-l">Qoldiq</div><div class="os-v ${qc}">${(Math.abs(q)/1000000).toFixed(2)}M</div></div>
-      </div>
+      <span class="sb ${ob.holat==='Faol'?'sb-g':muz?'sb-r':'sb-y'}">${ob.holat}</span>
+    </div>
+    <div class="obc-bal">
+      <div><div class="obc-bl">${lbl}</div><div class="obc-bv">${fmt(Math.abs(q))}</div></div>
+      <div class="obc-pc">${pct}%<span>to'langan</span></div>
+    </div>
+    <div class="obc-bar"><i style="width:${pct}%"></i></div>
+    <div class="obc-row"><div><span>Mijoz to'lagan</span><b>${fmt(jT)}</b></div><div><span>Qurilishga xarajatlar</span><b>${fmt(jX)}</b></div></div>
+    <div class="obc-acts">
+      <button class="btn-e" onclick="exportObyektPDF('${ob.id}')"><i class="ico"><svg><use href="#ic-file-text"/></svg></i> <span>Hisobot</span></button>
+      <button class="btn-e" onclick="openEditObyekt('${ob.id}')"><i class="ico"><svg><use href="#ic-edit"/></svg></i> <span>Tahrir</span></button>
+    </div>
+    <details class="obc-more">
+      <summary>Mijoz kirishi, guruhlar va boshqa amallar</summary>
       <div class="ob-mij">
         <div class="om-t">Mijoz ma'lumotlari</div>
         <div class="om-n">${esc(ob.mijozIsm)}${ob.mijozTel?` · <span style="font-size:12px;font-weight:400;color:var(--t3)">${esc(ob.mijozTel)}</span>`:''}</div>
@@ -3763,8 +3784,35 @@ async function renderObyektlar(){
         <div class="om-t">Telegram guruhlar</div>
         <div style="font-size:12px;color:var(--t3)">Yuklanmoqda…</div>
       </div>`:''}
-    </div>`;
-  }).join('');
+      <div class="obc-acts obc-acts2">
+        <button class="btn-e" onclick="exportObyektExcel('${ob.id}')"><i class="ico"><svg><use href="#ic-download"/></svg></i> <span>Excel</span></button>
+        <button class="btn-d" aria-label="Obyektni o'chirish" onclick="deleteObyekt('${ob.id}')"><i class="ico"><svg><use href="#ic-trash"/></svg></i> <span>O'chirish</span></button>
+      </div>
+    </details>
+  </div>`;
+}
+function obFiltr(f){window._obF=f;renderObyektlar();}
+function obQidir(v){window._obQ=v;renderObyektlar();const i=document.getElementById('obQ');if(i){i.focus();i.setSelectionRange(v.length,v.length);}}
+async function renderObyektlar(){
+  const _rows=getObs().map(ob=>{
+    const _ustaIds1=DB.ustalar.filter(u=>u.obyektId===ob.id).map(u=>u.id);
+    const _kontIds1=DB.kontragentlar.filter(k=>k.obyektId===ob.id).map(k=>k.id);
+    const jX=DB.xarajatlar.filter(x=>x.obyektId===ob.id).reduce((s,x)=>s+x.jami,0)+DB.zakazlar.filter(z=>z.obyektId===ob.id).reduce((s,z)=>s+(Number(z.avans)||0),0)+DB.ustaTolovlari.filter(t=>_ustaIds1.includes(t.ustaId)).reduce((s,t)=>s+t.summa,0)+DB.kontragentTolovlari.filter(t=>_kontIds1.includes(t.kontragentId)).reduce((s,t)=>s+t.summa,0);
+    const jT=DB.tolovlar.filter(t=>t.obyektId===ob.id).reduce((s,t)=>s+t.summa,0);
+    const _xizOlingan1=DB.xizmatTolovlar.filter(z=>z.obyektId===ob.id).reduce((s,z)=>s+z.summa,0);
+    const q=jT-jX-_xizOlingan1;
+    return {ob,jX,jT,q:jT-jX-_xizOlingan1};
+  });
+  const _f=window._obF||'all',_qq=(window._obQ||'').trim().toLowerCase();
+  const _is={faol:r=>r.ob.holat==='Faol',muz:r=>r.ob.holat==='Muzlatilgan',qarz:r=>r.q<0};
+  const _cnt={all:_rows.length,faol:_rows.filter(_is.faol).length,muz:_rows.filter(_is.muz).length,qarz:_rows.filter(_is.qarz).length};
+  const _list=_rows.filter(r=>(_f==='all'||_is[_f](r))&&(!_qq||(r.ob.nom+' '+(r.ob.mijozIsm||'')).toLowerCase().includes(_qq)))
+    .sort((a,b)=>((b.ob.holat==='Muzlatilgan')-(a.ob.holat==='Muzlatilgan'))||((b.q<0)-(a.q<0)));
+  const _chip=(k,t)=>`<button class="obf-c${_f===k?' on':''}" onclick="obFiltr('${k}')">${t} <b>${_cnt[k]}</b></button>`;
+  let html=`<div class="obf"><input id="obQ" class="inp obf-q" type="search" placeholder="Obyekt yoki mijoz qidirish" value="${esc(window._obQ||'')}" oninput="obQidir(this.value)"><div class="obf-cs">${_chip('all','Hammasi')}${_chip('faol','Faol')}${_chip('muz','Muzlatilgan')}${_chip('qarz','Qarzdor')}</div></div>`
+    +_list.map(r=>obKartochka(r.ob,r.jX,r.jT,r.q)).join('');
+  if(!_list.length&&_rows.length)html+='<div class="empty"><div class="empty-t">Bu filtrda obyekt yo\'q</div></div>';
+  if(!_rows.length)html='';
   if(!html)html='<div class="empty"><div class="empty-ic"><i class="ico"><svg><use href="#ic-home"/></svg></i></div><div class="empty-t">"+ Yangi" tugmasi bilan obyekt qo\'shing</div></div>';
   document.getElementById('obyektlarList').innerHTML=html;
   renderBackupStatus();
