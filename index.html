@@ -252,6 +252,23 @@ button:focus-visible,.inp:focus-visible{outline:2px solid var(--gold);outline-of
 .obc-more[open] summary{margin-bottom:8px}
 .obc-acts2{margin-top:10px}
 
+/* ── PUL QAYERGA KETDI (xarajatlar, umumiy) ── */
+.py-hero{background:var(--b2);border-radius:16px;padding:6px 16px;margin-bottom:18px}
+.py-line{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--b);font-size:14px;color:var(--t2)}
+.py-line b{font-size:16px;font-variant-numeric:tabular-nums;color:var(--t1)}
+.py-line:last-child{border-bottom:none}
+.py-res b{font-family:'Playfair Display',serif;font-size:22px}
+.py-res.py-debt,.py-res.py-debt b{color:var(--err)}.py-res.py-ok b{color:var(--ok-text)}
+.py-t{font-size:15px;font-weight:700;margin:2px 0 10px;color:var(--t1)}
+.py-stack{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;margin-bottom:6px}
+.py-stack i{display:block;min-width:4px}
+.py-row{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--b)}
+.py-go{cursor:pointer}.py-go:active{background:var(--b2)}
+.py-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.py-m{flex:1;min-width:0}.py-n{font-size:14.5px;font-weight:600;color:var(--t1)}.py-h{font-size:12px;color:var(--t3);margin-top:1px}
+.py-v{text-align:right}.py-v b{display:block;font-size:14.5px;font-variant-numeric:tabular-nums;color:var(--t1)}.py-v span{font-size:12px;color:var(--t3)}
+.py-ar{color:var(--t3);font-size:20px;line-height:1}
+
 /* ── PROGRESS ── */
 .pg-wrap{background:var(--b2);border-radius:99px;height:6px;overflow:hidden;margin:10px 0 6px}
 .pg-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold-d),var(--gold-l));transition:width .5s ease}
@@ -741,10 +758,15 @@ textarea.inp{resize:vertical;min-height:80px}
         </div>
       </div>
       <div class="seg-tabs">
-        <button class="seg-btn on" id="xtSegList" onclick="switchXarajatlarTab('list')">Xarajatlar</button>
+        <button class="seg-btn on" id="xtSegPul" onclick="switchXarajatlarTab('pul')">Umumiy</button>
+        <button class="seg-btn" id="xtSegList" onclick="switchXarajatlarTab('list')">Xarajatlar</button>
         <button class="seg-btn" id="xtSegUsta" onclick="switchXarajatlarTab('ustalar')">Usta pullari</button>
       </div>
-      <div id="xarajatlarListWrap">
+      <div id="xarajatlarPulWrap">
+        <select class="inp fsel" id="pfObyekt" onchange="renderPulYoli()" style="width:100%;font-weight:600;margin-bottom:12px"></select>
+        <div id="pulYoli"></div>
+      </div>
+      <div id="xarajatlarListWrap" style="display:none">
         <div class="ro-bar" id="xarajatReadonly" style="display:none"></div>
         <div class="filter-bar">
           <select class="inp fsel" id="xfObyekt" onchange="applyXarFilter()" style="flex:1 1 100%;font-weight:600"></select>
@@ -3159,18 +3181,77 @@ function clearXarFilter(){
   xarFilter={kat:'',subkat:'',from:'',to:'',q:'',obyekt:''};
   renderXarajatlar();
 }
-let xarajatlarTab='list';
+let xarajatlarTab='pul';
 function switchXarajatlarTab(tab){
   xarajatlarTab=tab;
+  document.getElementById('xtSegPul').classList.toggle('on',tab==='pul');
+  document.getElementById('xarajatlarPulWrap').style.display=tab==='pul'?'block':'none';
+  if(tab==='pul')renderPulYoli();
   document.getElementById('xtSegList').classList.toggle('on',tab==='list');
   document.getElementById('xtSegUsta').classList.toggle('on',tab==='ustalar');
   document.getElementById('xarajatlarListWrap').style.display=tab==='list'?'block':'none';
   document.getElementById('xarajatlarUstaWrap').style.display=tab==='ustalar'?'block':'none';
-  document.getElementById('btnAddXarajat').style.display=tab==='list'&&currentUser.rol!=='mijoz'?'':'none';
-  document.getElementById('btnAddXarajatRasm').style.display=tab==='list'&&currentUser.rol!=='mijoz'?'':'none';
+  document.getElementById('btnAddXarajat').style.display=(tab==='list'||tab==='pul')&&currentUser.rol!=='mijoz'?'':'none';
+  document.getElementById('btnAddXarajatRasm').style.display=(tab==='list'||tab==='pul')&&currentUser.rol!=='mijoz'?'':'none';
   if(tab==='ustalar')renderUstalar();
 }
+function pulYoliHisob(ids){
+  const inI=x=>ids.includes(x.obyektId);
+  const xar=DB.xarajatlar.filter(inI),ustaIds=DB.ustalar.filter(inI).map(u=>u.id),kontIds=DB.kontragentlar.filter(inI).map(k=>k.id);
+  const sum=(a,f)=>a.reduce((t,x)=>t+(Number(f(x))||0),0);
+  const mollar=sum(xar.filter(x=>x.kat==='Qurilish mollari'||x.kat==='Uy qurilishi'),x=>x.jami);
+  const ustaLeg=sum(xar.filter(x=>x.kat==='Usta haqqi'),x=>x.jami);
+  const boshqa=sum(xar,x=>x.jami)-mollar-ustaLeg;
+  const usta=sum(DB.ustaTolovlari.filter(t=>ustaIds.includes(t.ustaId)),t=>t.summa)+ustaLeg;
+  const buyurtma=sum(DB.zakazlar.filter(inI),z=>z.avans);
+  const kont=sum(DB.kontragentTolovlari.filter(t=>kontIds.includes(t.kontragentId)),t=>t.summa);
+  const nazorat=sum(DB.xizmatTolovlar.filter(inI),z=>z.summa);
+  const tolov=sum(DB.tolovlar.filter(inI),t=>t.summa);
+  return{tolov,nazorat,qat:[
+    {k:'mollar',t:'Qurilish mollari',h:'Material va jihozlar',v:mollar,c:'#B08D57',go:1},
+    {k:'usta',t:'Usta pullari',h:'Ustalarga berilgan pul',v:usta,c:'#5B4630',go:1},
+    {k:'boshqa',t:'Boshqa xarajatlar',h:'Yo\'l, ish haqi va boshqalar',v:boshqa,c:'#9A958A',go:1},
+    {k:'buyurtma',t:'Buyurtmalar',h:'Eshik, deraza va maxsus buyurtma avanslari',v:buyurtma,c:'#D9B77A'},
+    {k:'kont',t:'Kontragentlar',h:'Tashkilotlarga to\'lovlar',v:kont,c:'#6F8FAF'},
+    {k:'nazorat',t:'Muallif nazorati',h:'Loyiha nazorati xizmat haqi',v:nazorat,c:'#2F7D5B'}
+  ].filter(r=>r.v>0)};
+}
+function renderPulYoli(){
+  fillObyektFilter('pfObyekt');
+  const sel=document.getElementById('pfObyekt');
+  const ids=currentUser.rol==='mijoz'||!sel.value?getObs().map(o=>o.id):[sel.value];
+  const h=pulYoliHisob(ids);
+  const jami=h.qat.reduce((t,r)=>t+r.v,0);
+  const q=h.tolov-jami;
+  const lbl=q<0?'Qarz':q>0?'Qoldiq':'Hisob teng';
+  const cls=q<0?'py-debt':q>0?'py-ok':'';
+  const pc=v=>jami>0?Math.round(v/jami*100):0;
+  document.getElementById('pulYoli').innerHTML=`
+  <div class="py-hero">
+    <div class="py-line"><span>Mijoz to'lagan</span><b>${fmt(h.tolov)}</b></div>
+    <div class="py-line"><span>Sarflangan</span><b>${fmt(jami)}</b></div>
+    <div class="py-line py-res ${cls}"><span>${lbl}</span><b>${fmt(Math.abs(q))}</b></div>
+  </div>
+  <div class="py-t">Pul qayerga ketdi</div>
+  <div class="py-stack">${h.qat.map(r=>`<i style="width:${Math.max(2,pc(r.v))}%;background:${r.c}" title="${r.t}"></i>`).join('')}</div>
+  ${h.qat.length?h.qat.map(r=>`
+  <div class="py-row${r.go?' py-go':''}" ${r.go?`onclick="pulOch('${r.k}')"`:''}>
+    <span class="py-dot" style="background:${r.c}"></span>
+    <div class="py-m"><div class="py-n">${r.t}</div><div class="py-h">${r.h}</div></div>
+    <div class="py-v"><b>${fmt(r.v)}</b><span>${pc(r.v)}%</span></div>
+    ${r.go?'<span class="py-ar">›</span>':''}
+  </div>`).join(''):'<div class="empty"><div class="empty-t">Hali xarajat yo\'q</div></div>'}`;
+}
+function pulOch(k){
+  const sel=document.getElementById('pfObyekt');
+  if(k==='usta'){switchXarajatlarTab('ustalar');return;}
+  switchXarajatlarTab('list');
+  document.getElementById('xfObyekt').value=currentUser.rol==='mijoz'?'':(sel.value||'');
+  document.getElementById('xfKat').value=k==='mollar'?'Qurilish mollari':'Boshqa xarajatlar';
+  updateXarFilterSubkat();applyXarFilter();
+}
 function renderXarajatlar(){
+  if(xarajatlarTab==='pul'){renderPulYoli();}
   fillObyektFilter('xfObyekt');
   let list=getXar();
   if(xarFilter.obyekt)list=list.filter(x=>x.obyektId===xarFilter.obyekt);
